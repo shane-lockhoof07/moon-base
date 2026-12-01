@@ -1,0 +1,12 @@
+{
+  "name": "moon-base-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vendor": "node vendor.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.169.0"
+  }
+}

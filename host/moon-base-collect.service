@@ -1,0 +1,32 @@
+[Unit]
+Description=Moon Base host collector (pushes host health to the Moon Base API)
+Documentation=https://github.com/shane-lockhoof07/moon-base
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/moon-base/collector.env
+ExecStart=/usr/bin/python3 -I /usr/local/lib/moon-base/moon-base-collect.py
+Restart=always
+RestartSec=10
+
+# Root, because smartctl needs raw disk access and the Docker socket is
+# root-only. Everything else is locked down: it writes nothing anywhere.
+User=root
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=64M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target

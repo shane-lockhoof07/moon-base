@@ -1,0 +1,33 @@
+# The API lists what the board shows, across namespaces: one read verb, on
+# three resource types. It cannot read Secrets, ConfigMaps or pod logs, exec
+# into anything, or change anything.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: moon-base-api
+  namespace: moon-base
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: moon-base-api
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["pods", "persistentvolumeclaims"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: moon-base-api
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: moon-base-api
+subjects:
+  - kind: ServiceAccount
+    name: moon-base-api
+    namespace: moon-base

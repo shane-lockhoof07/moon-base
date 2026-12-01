@@ -1,0 +1,12 @@
+# The deployable board, with a placeholder hostname and no LAN addresses.
+# Point an overlay at this directory to set your own (deploy/README.md):
+#   kubectl kustomize deploy/k8s/base
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - config.yaml
+  - network-policies.yaml
+  - api.yaml
+  - frontend.yaml

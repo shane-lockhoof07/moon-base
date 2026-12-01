@@ -1,0 +1,17 @@
+# What the board describes. Replace it in an overlay with your host's name
+# and drives; anything left out keeps its default (api/internal/config).
+#   drives[].mount   must match a mount point in the collector's MOUNTS
+#   drives[].device  the disk's kernel name, for SMART and RAID state
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: moon-base-config
+  namespace: moon-base
+data:
+  config.json: |
+    {
+      "hostName": "homelab",
+      "drives": [
+        { "id": "data1", "label": "Data 1", "mount": "/mnt/data1", "device": "sda" }
+      ]
+    }
