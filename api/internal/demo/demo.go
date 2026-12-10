@@ -10,6 +10,7 @@ import (
 	"math"
 	"time"
 
+	"moon-base/internal/ai"
 	"moon-base/internal/snapshot"
 	"moon-base/internal/status"
 )
@@ -91,7 +92,7 @@ func (s Source) Build(_ context.Context, now time.Time) status.Doc {
 			volume("books", "books-db", 1), volume("receipts", "receipts-db", 1),
 			volume("recipes", "mealie-data", 5),
 		},
-		Agents: []any{},
+		Agents: agents(minute),
 		Demo:   true,
 	}
 }
@@ -119,3 +120,30 @@ func volume(ns, name string, gi float64) status.Volume {
 }
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+// agents: a local model that works, idles and sleeps in turn (a 6-minute
+// cycle), and a cloud model that drops by now and then.
+func agents(minute int64) []ai.Agent {
+	local := ai.Agent{ID: "pc-ollama", Name: "PC (Ollama)", Kind: "local", Models: []string{}}
+	switch minute % 6 {
+	case 0, 1:
+		local.State, local.Visiting, local.Models = "WORKING", "receipts", []string{"qwen3.5:9b"}
+		local.Detail = "working for receipts (sort)"
+	case 2:
+		local.State, local.Models, local.Detail = "IDLE", []string{"qwen3.5:9b"}, "idle, qwen3.5:9b in memory"
+	case 3, 4:
+		local.State, local.Detail = "ASLEEP", "the machine is asleep"
+	default:
+		local.State, local.Detail = "WAKING", "waking the machine up"
+	}
+	cloud := ai.Agent{ID: "claude", Name: "Claude", Kind: "cloud", State: "IDLE",
+		Models: []string{"claude-opus-5-5"}, Detail: "waiting for work", Failed: 0}
+	if minute%10 == 7 {
+		cloud.State, cloud.Visiting, cloud.Detail = "WORKING", "books", "working for books (summarize)"
+	}
+	if minute%8 == 5 {
+		local.Failed = 1
+		local.Detail += " · 1 failed"
+	}
+	return []ai.Agent{cloud, local}
+}

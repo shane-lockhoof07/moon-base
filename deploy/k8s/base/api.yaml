@@ -40,6 +40,10 @@ spec:
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
+          # Optional: AI_TOKEN for an AI job hub, whose models are drawn as
+          # visiting aliens. An overlay sets AI_SUMMARY_URL and the egress.
+          envFrom:
+            - secretRef: { name: moon-base-ai, optional: true }
           env:
             - { name: CONFIG_FILE, value: /etc/moon-base/config.json }
             - name: INGEST_TOKEN

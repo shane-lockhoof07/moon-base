@@ -164,10 +164,32 @@ rims and domes use `PI/6`. Getting this wrong rotates the board by 30 degrees.
 **Editing the importmap** in `index.html` changes its hash: update
 `web/security-headers.conf` (`npm test` prints the value it needs).
 
+## AI visitors (optional)
+
+If you run an AI job hub (such as model-hub), each model endpoint can visit
+the base as an alien in a saucer:
+
+- **Working:** it lands beside the habitat of the app whose job it is
+  running, steps out and switches on its beam.
+- **Idle:** it hovers over the base.
+- **Waking:** it comes down from the sky.
+- **Asleep:** it parks high and dim.
+- **Down:** it sits grey on the ground at the edge.
+- A red light blinks under it while it has failed jobs.
+
+Local models are green and cloud models violet. Click a saucer or its row
+under "visitors (AI)" for details.
+
+To turn it on, set `AI_SUMMARY_URL` (the hub's `GET /api/summary`) on the API,
+and give it a read-only token in Secret `moon-base-ai`, key `AI_TOKEN`. Then
+allow the API's egress to the hub in your overlay. The API reads the summary
+at most every 15 s. If the hub stops answering, the visitors show "down" after
+two minutes. Without it, `agents` is `[]` and no saucers appear. Demo mode
+has two visitors that change state every few minutes.
+
 ## Ideas
 
 - Optional HTTP health probes per app (catches "pod up, app wedged").
-- Something for the empty "agents" lane.
 
 ## License
 

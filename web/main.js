@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   STATE_STYLE, HOST, HOST_STYLE, evaluateHost, fetchStatus, isLocal, esc,
+  AGENT_STYLE, agentState, agentPose,
 } from './services.js';
+import { createVisitor, updateVisitor } from './aliens.js';
 import { createKeeper, updateKeeper, updateSocial, setPanicLevel } from './characters.js';
 import { createPadStructures } from './buildings.js';
 import {
@@ -27,6 +29,9 @@ const VOLUMES = STATUS.volumes ?? [];
 
 // One satellite per physical disk, as configured on the API.
 const DRIVES = STATUS.drives ?? [];
+
+// AI model endpoints, drawn as visiting aliens.
+const AGENTS = STATUS.agents ?? [];
 document.getElementById('subtitle').textContent = HOST.name;
 
 const canvas = document.getElementById('scene');
@@ -131,6 +136,14 @@ const satellites = DRIVES.map((drive, i) => {
   return sat;
 });
 
+// --- Visiting aliens, one saucer per AI model endpoint.
+const visitors = AGENTS.map(agent => {
+  const v = createVisitor(agent);
+  scene.add(v);
+  pickTargets.push(v.userData.pick);
+  return v;
+});
+
 // Hub pick target, so clicking the centre shows host health.
 const hubPick = new THREE.Mesh(
   new THREE.CylinderGeometry(HUB_PAD_R, HUB_PAD_R, 4, 16),
@@ -161,7 +174,20 @@ function renderRoster() {
   const ordered = [...groups.entries()]
     .sort((a, b) => worst(a[1]) - worst(b[1]) || a[0].localeCompare(b[0]));
 
-  appRows.innerHTML = ordered.map(([ns, list]) => {
+  const visitorRows = AGENTS.length ? `<div class="group">
+      <div class="ns"><span class="sw" style="background:#7fd67a"></span>visitors (AI)
+        <span class="n">${AGENTS.length}</span></div>
+      ${AGENTS.map(a => {
+        const st = AGENT_STYLE[agentState(a)];
+        return `<button class="row" data-agent="${esc(a.id)}">
+          <span class="dot" style="background:${st.dot}"></span>
+          <span class="nm">${esc(a.name)}</span>
+          <span class="st">${st.label}</span>
+        </button>`;
+      }).join('')}
+    </div>` : '';
+
+  appRows.innerHTML = visitorRows + ordered.map(([ns, list]) => {
     const swatch = '#' + (list[0].color ?? 0x888888).toString(16).padStart(6, '0');
     const rows = [...list]
       .sort((a, b) => (ORDER[a.state] ?? 9) - (ORDER[b.state] ?? 9) || a.name.localeCompare(b.name))
@@ -197,7 +223,8 @@ function focusService(id) {
 
 roster.addEventListener('click', e => {
   const row = e.target.closest('.row');
-  if (row) focusService(row.dataset.id);
+  if (row?.dataset.agent) focusAgent(row.dataset.agent);
+  else if (row) focusService(row.dataset.id);
 });
 
 // ---- Drive demo controls.
@@ -265,6 +292,27 @@ function showCard(s) {
     <div class="detail">${esc(s.detail)}</div>`;
   card.classList.add('show');
 }
+function focusAgent(id) {
+  const v = visitors.find(x => x.userData.agent.id === id);
+  if (!v) return;
+  const a = v.userData.agent;
+  const st = AGENT_STYLE[agentState(a)];
+  const models = (a.models ?? []).length ? a.models.join(', ') : 'none loaded';
+  card.innerHTML = `<h2>${esc(a.name)}</h2>
+    <div class="sub">${a.kind === 'cloud' ? 'Cloud model' : 'Local model'} · visitor</div>
+    <div class="badge"><span class="dot" style="background:${st.dot}"></span>${st.label}</div>
+    <div class="rows">
+      <div class="kv"><span>Models</span><span>${esc(models)}</span></div>
+      <div class="kv"><span>Working for</span><span>${esc(a.visiting || '—')}</span></div>
+      <div class="kv"><span>Failed jobs</span><span>${esc(a.failed ?? 0)}</span></div>
+    </div>
+    <div class="detail">${esc(a.detail)}</div>`;
+  card.classList.add('show');
+  const p = v.userData.pos;
+  if (p) { flyTo.set(p.x, 1.4, p.z); flying = true; }
+  for (const el of roster.querySelectorAll('.row')) el.classList.toggle('on', el.dataset.agent === id);
+}
+
 function showHostCard() {
   const h = evaluateHost(HOST);
   const st = HOST_STYLE[h.level];
@@ -299,6 +347,7 @@ canvas.addEventListener('pointerdown', e => {
   const hit = ray.intersectObjects(pickTargets, false)[0];
   if (!hit) return;
   if (hit.object.userData.host) showHostCard();
+  else if (hit.object.userData.agent) focusAgent(hit.object.userData.agent.id);
   else focusService(hit.object.userData.service.id);
 });
 
@@ -339,6 +388,20 @@ function applyStatus(doc) {
     }
   }
 
+  // Agents update in place; a different set of agents rebuilds the board.
+  const nextAgents = Array.isArray(doc.agents) ? doc.agents : [];
+  if (nextAgents.map(a => a.id).join() !== AGENTS.map(a => a.id).join()) {
+    console.info('[moon-base] AI visitors changed, reloading');
+    location.reload();
+    return;
+  }
+  let agentsChanged = false;
+  for (const a of AGENTS) {
+    const next = nextAgents.find(x => x.id === a.id);
+    if (next.state !== a.state || next.visiting !== a.visiting || next.failed !== a.failed) agentsChanged = true;
+    Object.assign(a, next);
+  }
+
   // Match incoming apps to the pads already on the board by id. A service that
   // appears or disappears needs a rebuild, which is a page reload — states
   // change far more often than the roster does.
@@ -366,18 +429,18 @@ function applyStatus(doc) {
     location.reload();
     return;
   }
-  if (changed) refreshRoster();
+  if (changed || agentsChanged) refreshRoster();
 }
 
 function refreshRoster() {
   // Re-render rather than patching in place: a state change can reorder both
   // the rows inside a group and the groups themselves.
-  const selected = appRows.querySelector('.row.on')?.dataset.id;
+  const on = appRows.querySelector('.row.on');
+  const selected = on?.dataset.id, selAgent = on?.dataset.agent;
   renderRoster();
-  if (selected) {
-    const el = appRows.querySelector(`.row[data-id="${CSS.escape(selected)}"]`);
-    if (el) el.classList.add('on');
-  }
+  const el = selected ? appRows.querySelector(`.row[data-id="${CSS.escape(selected)}"]`)
+    : selAgent ? appRows.querySelector(`.row[data-agent="${CSS.escape(selAgent)}"]`) : null;
+  if (el) el.classList.add('on');
 }
 
 // A note under the title says when the board is not showing real, live data.
@@ -424,6 +487,10 @@ function tick() {
     updateSatelliteLabel(sat.userData.label, sat.userData.drive);
   }
 
+  visitors.forEach((v, i) => {
+    updateVisitor(v, agentPose(v.userData.agent, i, plots, SERVICES, BOARD_R), t, dt, i);
+  });
+
   // Pair up nearby keepers into conversations before moving anyone.
   updateSocial(keepers, t);
 
@@ -461,4 +528,4 @@ function tick() {
 tick();
 
 // Expose for quick console tinkering while designing.
-window.MOON = { scene, camera, controls, keepers, habitats, SERVICES, HOST, evaluateHost };
+window.MOON = { scene, camera, controls, keepers, habitats, visitors, AGENTS, SERVICES, HOST, evaluateHost };

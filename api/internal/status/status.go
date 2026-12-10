@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"moon-base/internal/ai"
 	"moon-base/internal/config"
 	"moon-base/internal/kube"
 	"moon-base/internal/snapshot"
@@ -72,7 +73,8 @@ type Doc struct {
 	Apps        []App    `json:"apps"`
 	Drives      []Drive  `json:"drives"`
 	Volumes     []Volume `json:"volumes"`
-	Agents      []any    `json:"agents"`
+	// AI model endpoints, drawn as visiting aliens (internal/ai).
+	Agents []ai.Agent `json:"agents"`
 	// Demo marks made-up data, so the board can say so.
 	Demo bool `json:"demo,omitempty"`
 }
@@ -87,6 +89,7 @@ type Builder struct {
 	Cfg  config.Config
 	Kube kube.Getter // nil outside a cluster: no k3s apps or volumes
 	Snap *snapshot.Store
+	AI   *ai.Client // nil: no agents
 	Log  func(msg string, args ...any)
 }
 
@@ -147,7 +150,7 @@ func (b *Builder) Build(ctx context.Context, now time.Time) Doc {
 		Apps:        out,
 		Drives:      b.drives(snap, now),
 		Volumes:     b.volumes(ctx),
-		Agents:      []any{},
+		Agents:      b.AI.Agents(ctx, now),
 	}
 }
 

@@ -9,6 +9,9 @@
 //	DEMO           "1" serves generated data: no cluster, no collector
 //	ADDR           listen address (default :8080)
 //	CACHE_SECONDS  how long a built status document is reused (default 5)
+//	AI_SUMMARY_URL an AI job hub's summary, drawn as visiting aliens (optional),
+//	               e.g. http://api.model-hub.svc.cluster.local:8080/api/summary
+//	AI_TOKEN       a read-only (viewer) token for it
 package main
 
 import (
@@ -22,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"moon-base/internal/ai"
 	"moon-base/internal/config"
 	"moon-base/internal/demo"
 	"moon-base/internal/kube"
@@ -72,6 +76,10 @@ func run(log *slog.Logger) error {
 			return errors.New("INGEST_TOKEN: at least 32 characters")
 		}
 		b := &status.Builder{Cfg: cfg, Snap: &snapshot.Store{}, Log: log.Warn}
+		if u, t := os.Getenv("AI_SUMMARY_URL"), os.Getenv("AI_TOKEN"); u != "" && t != "" {
+			b.AI = ai.New(u, t)
+			log.Info("AI agents on", "summary", u)
+		}
 		if kc, err := kube.InCluster(); err == nil {
 			b.Kube = kc
 		} else {

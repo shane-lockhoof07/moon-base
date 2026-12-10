@@ -68,3 +68,28 @@ test('the CSP allows exactly the importmap in index.html', () => {
   assert.ok(csp.includes(`'sha256-${hash}'`), `security-headers.conf needs 'sha256-${hash}'`);
   assert.ok(!/https?:\/\//.test(inline[0][2]), 'the importmap must not point at a CDN');
 });
+
+test('agents: unknown states draw as DOWN, and each state has a place', () => {
+  assert.equal(s.agentState({ state: 'NAPPING' }), 'DOWN');
+  assert.equal(s.agentState(undefined), 'DOWN');
+  const services = [{ namespace: 'books' }, { namespace: 'capture' }];
+  const plots = [{ x: 4, z: 0, radius: 2 }, { x: -4, z: 3, radius: 2 }];
+  const landed = s.agentPose({ state: 'WORKING', visiting: 'capture' }, 0, plots, services, 12);
+  assert.equal(landed.mode, 'landed');
+  assert.ok(Math.hypot(landed.x, landed.z) > 5, 'lands outside the habitat, away from the hub');
+  // Working for an app that is not on the board: hover instead.
+  assert.equal(s.agentPose({ state: 'WORKING', visiting: 'gone' }, 0, plots, services, 12).mode, 'hover');
+  assert.equal(s.agentPose({ state: 'IDLE' }, 0, plots, services, 12).mode, 'hover');
+  assert.equal(s.agentPose({ state: 'ASLEEP' }, 0, plots, services, 12).mode, 'parked');
+  assert.equal(s.agentPose({ state: 'OFFLINE' }, 1, plots, services, 12).mode, 'parked');
+  assert.equal(s.agentPose({ state: 'DOWN' }, 0, plots, services, 12).mode, 'grounded');
+  const a = s.agentPose({ state: 'ASLEEP' }, 0, plots, services, 12);
+  const b = s.agentPose({ state: 'ASLEEP' }, 1, plots, services, 12);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 3, 'two agents park apart');
+});
+
+test('the local demo has visitors', () => {
+  const doc = s.offlineDoc(true);
+  assert.ok(doc.agents.length >= 1);
+  assert.ok(doc.apps.some(a => a.namespace === doc.agents.find(x => x.state === 'WORKING').visiting));
+});

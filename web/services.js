@@ -208,7 +208,11 @@ export function offlineDoc(local) {
         { id: 'disk1', name: 'Disk 1', state: 'OK', usedPct: 59.7, freeGB: 1210, totalGB: 3000, detail: '1.21 TB free · 41°C' },
         { id: 'disk2', name: 'Disk 2', state: 'OK', usedPct: 20.5, freeGB: 2385, totalGB: 3000, detail: '2.38 TB free · 43°C' },
       ],
-      volumes: [], agents: [],
+      volumes: [],
+      agents: [
+        { id: 'claude', name: 'Claude', kind: 'cloud', state: 'IDLE', models: ['claude-opus-5-5'], visiting: '', failed: 0, detail: 'waiting for work' },
+        { id: 'pc-ollama', name: 'PC (Ollama)', kind: 'local', state: 'WORKING', models: ['qwen3.5:9b'], visiting: DEMO_NAMESPACES[0], failed: 1, detail: 'working for ' + DEMO_NAMESPACES[0] + ' (sort) · 1 failed' },
+      ],
     };
   }
   return {
@@ -240,4 +244,59 @@ export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[c]);
+}
+
+// ---------------------------------------------------------------------------
+// AI agents: model endpoints, drawn as visiting aliens in saucers.
+//
+//   WORKING   landed beside the app it works for, alien out, beam on
+//   IDLE      hovering over the base
+//   WAKING    coming down out of the sky
+//   ASLEEP    parked high above the edge of the base, lights dim
+//   OFFLINE   (a cloud model with no key) parked, dark
+//   DOWN      sitting grey on the ground at the edge
+// Anything unknown is drawn as DOWN.
+// ---------------------------------------------------------------------------
+export const AGENT_STYLE = {
+  WORKING: { label: 'Working', dot: '#7be38b' },
+  IDLE:    { label: 'Idle',    dot: '#7fb3e6' },
+  WAKING:  { label: 'Waking',  dot: '#e6d27f' },
+  ASLEEP:  { label: 'Asleep',  dot: '#6b7385' },
+  OFFLINE: { label: 'Off',     dot: '#4b5160' },
+  DOWN:    { label: 'Down',    dot: '#e36b6b' },
+};
+
+export function agentState(agent) {
+  return AGENT_STYLE[agent?.state] ? agent.state : 'DOWN';
+}
+
+// Where an agent's saucer should be. `plots`/`services` are the board's;
+// `index` spreads several agents apart; `boardR` is the board's radius.
+// Returns { mode, x, z, alt }: mode is landed | hover | parked | grounded,
+// alt the height above the surface.
+export function agentPose(agent, index, plots, services, boardR) {
+  const st = agentState(agent);
+  // A fixed bearing per agent, so it always parks in the same place.
+  const ang = Math.PI * 0.25 + index * 2.1;
+  const edge = boardR + 3.5;
+  if (st === 'WORKING' && agent.visiting) {
+    const i = services.findIndex(s => (s.namespace ?? s.blurb) === agent.visiting);
+    if (i >= 0) {
+      const p = plots[i];
+      // Beside the habitat, on the side away from the hub.
+      const d = Math.hypot(p.x, p.z) || 1;
+      const off = (p.radius ?? 2) + 2.2;
+      return { mode: 'landed', x: p.x + (p.x / d) * off + index * 0.6, z: p.z + (p.z / d) * off, alt: 0.55 };
+    }
+  }
+  if (st === 'WORKING' || st === 'IDLE') {
+    return { mode: 'hover', x: Math.cos(ang) * boardR * 0.45, z: Math.sin(ang) * boardR * 0.45, alt: 9 + index * 1.6 };
+  }
+  if (st === 'WAKING') {
+    return { mode: 'hover', x: Math.cos(ang) * edge, z: Math.sin(ang) * edge, alt: 6 };
+  }
+  if (st === 'DOWN') {
+    return { mode: 'grounded', x: Math.cos(ang) * edge, z: Math.sin(ang) * edge, alt: 0.45 };
+  }
+  return { mode: 'parked', x: Math.cos(ang) * (edge + 4), z: Math.sin(ang) * (edge + 4), alt: 16 };
 }
