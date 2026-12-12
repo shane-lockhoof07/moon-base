@@ -10,7 +10,7 @@ RUN npm ci --no-audit --no-fund && node vendor.mjs
 
 # nginx as uid 101 on 8080: no root, no privileged port.
 FROM ${NGINX_IMAGE}
-COPY index.html *.js /usr/share/nginx/html/moon-base/
+COPY index.html favicon.svg apple-touch-icon.png *.js /usr/share/nginx/html/moon-base/
 COPY --from=vendor /app/vendor /usr/share/nginx/html/moon-base/vendor
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
