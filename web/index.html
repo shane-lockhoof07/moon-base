@@ -83,6 +83,17 @@
   #title h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
   #title p { margin: 2px 0 0; font-size: 12px; opacity: .55; }
 
+  /* The board's own version, and how to get a newer one */
+  #release { margin-top: 2px; font-size: 11px; }
+  #release .v { opacity: .4; }
+  #release summary { cursor: pointer; color: #8fb8ff; }
+  #release code {
+    display: block; margin: 6px 0; padding: 6px 8px; border-radius: 6px;
+    background: rgba(0,0,0,.4); text-align: left; max-width: min(70vw, 420px);
+    overflow-x: auto; white-space: nowrap; user-select: all;
+  }
+  #release a { color: inherit; }
+
   /* Detail card */
   #card {
     right: 258px; top: 64px; width: 240px; padding: 16px;
@@ -139,6 +150,7 @@
     <h1>Moon Base</h1>
     <p id="subtitle"></p>
     <p id="note" hidden></p>
+    <div id="release" hidden></div>
   </div>
 
   <div id="roster" class="list panel">

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
-  STATE_STYLE, HOST, HOST_STYLE, evaluateHost, fetchStatus, isLocal, esc,
+  STATE_STYLE, HOST, HOST_STYLE, evaluateHost, fetchStatus, isLocal, esc, releaseHTML,
   AGENT_STYLE, agentState, agentPose,
 } from './services.js';
 import { createVisitor, updateVisitor } from './aliens.js';
@@ -449,6 +449,17 @@ function setNote(text) {
   el.textContent = text;
   el.hidden = !text;
 }
+// Only touched when it changes, so an opened notice stays open.
+let shownRelease = '';
+function showRelease(r) {
+  const html = releaseHTML(r);
+  if (html === shownRelease) return;
+  shownRelease = html;
+  const el = document.getElementById('release');
+  el.innerHTML = html;
+  el.hidden = !html;
+}
+showRelease(STATUS.release);
 setNote(STATUS.demo ? 'demo — made-up data'
   : STATUS.live ? '' : 'status unavailable — retrying');
 
@@ -462,6 +473,7 @@ if (STATUS.live || !STATUS.demo) {
     }
     if (doc.live) {
       setNote(doc.demo ? 'demo — made-up data' : '');
+      showRelease(doc.release);
       applyStatus(doc);
     } else if (STATUS.live) {
       setNote('status unavailable — retrying');

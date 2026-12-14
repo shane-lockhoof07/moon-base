@@ -8,7 +8,8 @@ FROM ${GO_IMAGE} AS build
 WORKDIR /src
 COPY go.mod ./
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/moon-base-api .
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/moon-base-api .
 
 # Run: no shell, no package manager, non-root, nothing to write.
 FROM ${RUN_IMAGE}

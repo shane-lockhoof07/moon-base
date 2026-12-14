@@ -17,6 +17,7 @@ import (
 	"moon-base/internal/ai"
 	"moon-base/internal/config"
 	"moon-base/internal/kube"
+	"moon-base/internal/release"
 	"moon-base/internal/snapshot"
 )
 
@@ -77,6 +78,8 @@ type Doc struct {
 	Agents []ai.Agent `json:"agents"`
 	// Demo marks made-up data, so the board can say so.
 	Demo bool `json:"demo,omitempty"`
+	// Release is the board's own version, and a newer one if there is.
+	Release *release.Notice `json:"release,omitempty"`
 }
 
 // Colours are per namespace, so every tile in a group matches.

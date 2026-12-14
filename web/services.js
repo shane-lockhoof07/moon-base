@@ -239,6 +239,16 @@ export async function fetchStatus({ timeoutMs = 5000, fetchImpl = fetch, loc = l
   }
 }
 
+// The board's own version, and how to get a newer one, as HTML.
+export function releaseHTML(r) {
+  if (!r?.version) return '';
+  if (!r.latest) return `<span class="v">${esc(r.version)}</span>`;
+  const link = (url, text) => /^https:\/\//.test(url ?? '') ? `<a href="${esc(url)}" target="_blank" rel="noreferrer">${text}</a>` : '';
+  return `<details><summary>${esc(r.latest)} is available</summary>
+    This is ${esc(r.version)}.${r.command ? ` On the server, run:<code>${esc(r.command)}</code>` : ' '}
+    ${[link(r.notes_url, 'What changed'), link(r.guide_url, 'How to update')].filter(Boolean).join(' · ')}</details>`;
+}
+
 // Text from the API goes into HTML templates; escape it all the same.
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({

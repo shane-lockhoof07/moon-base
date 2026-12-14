@@ -12,11 +12,17 @@
 //	AI_SUMMARY_URL an AI job hub's summary, drawn as visiting aliens (optional),
 //	               e.g. http://api.model-hub.svc.cluster.local:8080/api/summary
 //	AI_TOKEN       a read-only (viewer) token for it
+//	MOONBASE_UPDATER_URL, MOONBASE_UPDATER_TOKEN
+//	               an app-updater to ask about new releases (optional)
+//	MOONBASE_UPDATE_COMMAND
+//	               how to update this install, shown with a new release;
+//	               {version} is filled in
 package main
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -29,10 +35,14 @@ import (
 	"moon-base/internal/config"
 	"moon-base/internal/demo"
 	"moon-base/internal/kube"
+	"moon-base/internal/release"
 	"moon-base/internal/server"
 	"moon-base/internal/snapshot"
 	"moon-base/internal/status"
 )
+
+// version is set when a release is built (-ldflags "-X main.version=v1.2.3").
+var version = "dev"
 
 func env(key, def string) string {
 	if v := os.Getenv(key); v != "" {
@@ -42,6 +52,10 @@ func env(key, def string) string {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Println(version)
+		return
+	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	if err := run(log); err != nil {
 		log.Error("exiting", "err", err)
@@ -59,9 +73,12 @@ func run(log *slog.Logger) error {
 		return errors.New("CACHE_SECONDS: a non-negative number")
 	}
 
+	rel := &release.Checker{Version: version, Repo: "https://github.com/shane-lockhoof07/moon-base",
+		Command: os.Getenv("MOONBASE_UPDATE_COMMAND")}
 	srv := &server.Server{
 		CacheFor: time.Duration(cacheSec * float64(time.Second)),
 		Log:      log,
+		Release:  rel.Notice,
 	}
 	if os.Getenv("DEMO") == "1" {
 		name := "" // demo.Source picks a neutral name unless one is configured
@@ -89,6 +106,7 @@ func run(log *slog.Logger) error {
 			log.Warn("INGEST_TOKEN unset: ingest is off, so there is no host data")
 		}
 		srv.Source, srv.Snap, srv.IngestToken = b, b.Snap, token
+		rel.URL, rel.Token = os.Getenv("MOONBASE_UPDATER_URL"), os.Getenv("MOONBASE_UPDATER_TOKEN")
 	}
 
 	hs := &http.Server{
@@ -102,13 +120,14 @@ func run(log *slog.Logger) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go rel.Run(ctx, func(err error) { log.Warn("asking the updater", "err", err) })
 	go func() {
 		<-ctx.Done()
 		shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		hs.Shutdown(shut)
 	}()
-	log.Info("listening", "addr", hs.Addr, "host", cfg.HostName, "drives", len(cfg.Drives))
+	log.Info("listening", "version", version, "addr", hs.Addr, "host", cfg.HostName, "drives", len(cfg.Drives))
 	if err := hs.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

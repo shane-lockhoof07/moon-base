@@ -87,7 +87,7 @@ tailnet), and it shows only names and health, never data from inside the apps.
 ## Try it
 
 ```bash
-docker compose up --build        # made-up data
+docker compose up        # made-up data
 # open http://localhost:8080/moon-base/
 ```
 
@@ -112,8 +112,9 @@ On the node:
 2. **Overlay.** Point a kustomize overlay at `deploy/k8s/base` to set your
    hostname, your drives (`moon-base-config`), and a fixed `clusterIP` for the
    `api` Service, so the collector's URL never changes.
-3. **Deploy.** `deploy/k8s-update.sh --overlay path/to/overlay` builds both
-   images, pushes them to the local registry, applies and rolls out.
+3. **Deploy.** Check out a release (`git checkout v1.0.0`), then
+   `deploy/k8s-update.sh --version v1.0.0 --overlay path/to/overlay` applies the
+   manifests and runs its images from ghcr.io.
 4. **Collector.** Copy `host/collector.env.example`, set `MOON_BASE_URL` to
    `http://<clusterIP>:8080/api/ingest`, your `MOUNTS` and `SMART_DEVICES`,
    then `printf '%s' "$TOKEN" | sudo host/install.sh collector.env`.
@@ -141,6 +142,30 @@ ServiceAccount token, no Secret, no ingest, nothing reachable.
 
 The collector (`/etc/moon-base/collector.env`): `MOON_BASE_URL`, `MOUNTS`,
 `SMART_DEVICES`, `INTERVAL` (15 s), `SMART_EVERY` (900 s).
+
+## Update
+
+Each [release](https://github.com/shane-lockhoof07/moon-base/releases) comes as two images, `moon-base-api` and `moon-base-web`, always used at the same version,
+for PCs and ARM boards. The version that runs is under the title.
+
+There is no sign-in, so there is no Update button. By hand:
+
+- Docker Compose: `git pull`, set `MOONBASE_VERSION` in `.env` (or leave it out for the newest),
+  `docker compose pull && docker compose up -d`.
+- Kubernetes:
+  ```bash
+  git fetch --tags && git checkout v1.1.0
+  deploy/k8s-update.sh --version v1.1.0 --overlay path/to/overlay
+  ```
+  Without `--version` the script applies the manifests and keeps the version that runs. If the
+  release changed `host/`, run `host/install.sh` again as well.
+
+To be told about new releases, run an [app-updater](https://github.com/shane-lockhoof07/updater)
+in the cluster, list the Deployments `api` and `frontend` with
+`no_backup`, and give this app Secret `moonbase-updater` with `MOONBASE_UPDATER_URL` and
+`MOONBASE_UPDATER_TOKEN`, plus egress to it in your overlay. Set `MOONBASE_UPDATE_COMMAND` to your own
+command (`{version}` is filled in) and the notice shows it. The app only reads from the updater;
+a Role with only `get` on the Deployments keeps it that way.
 
 ## Development
 

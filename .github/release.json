@@ -1,0 +1,8 @@
+{
+  "images": [
+    { "name": "moon-base-api", "context": "api", "check": ["version"] },
+    { "name": "moon-base-web", "context": "web", "check": ["printenv", "APP_VERSION"] }
+  ],
+  "manual_steps": ["deploy/k8s/base", "deploy/k8s/secrets.example.yaml", "host"],
+  "schema": []
+}

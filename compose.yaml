@@ -1,10 +1,13 @@
 # Try the board locally with made-up data:
-#   docker compose up --build      then open http://localhost:8080/moon-base/
+#   docker compose up      then open http://localhost:8080/moon-base/
+#
+# Runs the published images; add --build to build this checkout instead.
 #
 # For real data from this machine, drop DEMO, set INGEST_TOKEN, and run the
 # host collector against http://localhost:8081/api/ingest (see README).
 services:
   api:
+    image: ghcr.io/shane-lockhoof07/moon-base-api:${MOONBASE_VERSION:-latest}
     build: ./api
     environment:
       DEMO: "1"
@@ -15,6 +18,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   web:
+    image: ghcr.io/shane-lockhoof07/moon-base-web:${MOONBASE_VERSION:-latest}
     build: ./web
     depends_on: [api]
     ports:

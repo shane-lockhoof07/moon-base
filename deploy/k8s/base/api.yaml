@@ -36,7 +36,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: api
-          image: localhost:32000/moon-base-api:latest
+          image: ghcr.io/shane-lockhoof07/moon-base-api:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
@@ -44,6 +44,10 @@ spec:
           # visiting aliens. An overlay sets AI_SUMMARY_URL and the egress.
           envFrom:
             - secretRef: { name: moon-base-ai, optional: true }
+            # MOONBASE_UPDATER_URL and MOONBASE_UPDATER_TOKEN, to be told about
+            # new releases (github.com/shane-lockhoof07/updater). Optional;
+            # needs egress to it in an overlay.
+            - secretRef: { name: moonbase-updater, optional: true }
           env:
             - { name: CONFIG_FILE, value: /etc/moon-base/config.json }
             - name: INGEST_TOKEN
