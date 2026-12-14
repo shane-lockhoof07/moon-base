@@ -52,6 +52,17 @@ test('no API locally or from a file: demo data', async () => {
   }
 });
 
+test('the version, and how to get a newer one', () => {
+  assert.equal(s.releaseHTML(undefined), '');
+  assert.match(s.releaseHTML({ version: 'v1.0.0' }), /v1\.0\.0/);
+  assert.doesNotMatch(s.releaseHTML({ version: 'v1.0.0' }), /available/);
+  const h = s.releaseHTML({ version: 'v1.0.0', latest: 'v1.1.0', command: 'a && <b>', notes_url: 'javascript:alert(1)', guide_url: 'https://x/y' });
+  assert.match(h, /v1\.1\.0 is available/);
+  assert.match(h, /a &amp;&amp; &lt;b&gt;/);
+  assert.doesNotMatch(h, /javascript/);
+  assert.match(h, /https:\/\/x\/y/);
+});
+
 test('esc escapes HTML', () => {
   assert.equal(s.esc(`<img src=x onerror="a('b')">&`), '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;');
   assert.equal(s.esc(null), '');

@@ -31,7 +31,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: frontend
-          image: localhost:32000/moon-base-web:latest
+          image: ghcr.io/shane-lockhoof07/moon-base-web:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"moon-base/internal/release"
 	"moon-base/internal/snapshot"
 	"moon-base/internal/status"
 )
@@ -31,6 +32,8 @@ type Server struct {
 	CacheFor    time.Duration
 	Log         *slog.Logger
 	Now         func() time.Time
+	// Release gives the version and whether there is a newer one.
+	Release func() release.Notice
 
 	mu       sync.Mutex
 	cached   []byte
@@ -76,6 +79,10 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		doc := s.Source.Build(ctx, now)
 		cancel()
+		if s.Release != nil {
+			n := s.Release()
+			doc.Release = &n
+		}
 		b, err := json.Marshal(doc)
 		if err != nil {
 			s.mu.Unlock()

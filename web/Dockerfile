@@ -14,4 +14,6 @@ COPY index.html favicon.svg apple-touch-icon.png *.js /usr/share/nginx/html/moon
 COPY --from=vendor /app/vendor /usr/share/nginx/html/moon-base/vendor
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
+ARG VERSION=dev
+ENV APP_VERSION=${VERSION}
 EXPOSE 8080
