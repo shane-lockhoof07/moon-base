@@ -37,11 +37,16 @@ const DRIVES = STATUS.drives ?? [];
 const AGENTS = STATUS.agents ?? [];
 document.getElementById('subtitle').textContent = HOST.name;
 
+// ?lite=1 is for a slow screen that is on all day, such as a Raspberry Pi on
+// the wall: fewer frames, and plainer edges, shadows and panels.
+const LITE = new URLSearchParams(location.search).get('lite') === '1';
+document.documentElement.classList.toggle('lite', LITE);
+
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE });
+renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = LITE ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;    // see frame()
 
 const scene = new THREE.Scene();
@@ -66,7 +71,7 @@ scene.add(new THREE.AmbientLight(0x33405c, 1.5));
 const sun = new THREE.DirectionalLight(0xfff2dd, 2.6);
 sun.position.set(24, 30, 14);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(LITE ? 1024 : 2048);
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 140;
 const S = 40;
@@ -371,7 +376,7 @@ canvas.addEventListener('pointerdown', e => {
 // ---- When to draw. The board itself moves slowly, so 30 frames a second is
 // plenty; while the camera moves, every frame the screen can show is drawn.
 // Shadows only move with the keepers and follow at half that rate.
-const pace = framePacer({ fps: 30, shadowFps: 15 });
+const pace = framePacer(LITE ? { fps: 12, shadowFps: 6 } : { fps: 30, shadowFps: 15 });
 controls.addEventListener('change', () => pace.moved(performance.now()));
 
 // ---- Camera fly-to.
