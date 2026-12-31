@@ -13,6 +13,7 @@ import {
 import { createSilo, updateSilo, placeSilos } from './silos.js';
 import { batchStatic, LiveBatch } from './batch.js';
 import { LampField } from './lamps.js';
+import { framePacer } from './pace.js';
 import {
   createGround, createHabitat, createHub, updateHub,
   createHubLabel, updateHubLabel, createStarfield, createEarth, computePlots,
@@ -41,6 +42,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;    // see frame()
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05060a);
@@ -366,6 +368,12 @@ canvas.addEventListener('pointerdown', e => {
   else focusService(hit.object.userData.service.id);
 });
 
+// ---- When to draw. The board itself moves slowly, so 30 frames a second is
+// plenty; while the camera moves, every frame the screen can show is drawn.
+// Shadows only move with the keepers and follow at half that rate.
+const pace = framePacer({ fps: 30, shadowFps: 15 });
+controls.addEventListener('change', () => pace.moved(performance.now()));
+
 // ---- Camera fly-to.
 const flyTo = new THREE.Vector3();
 let flying = false;
@@ -377,7 +385,7 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); pace.force(); });
 resize();
 
 // ---- Live refresh: re-poll and update states in place.
@@ -479,7 +487,10 @@ setNote(STATUS.demo ? 'demo — made-up data'
   : STATUS.live ? '' : 'status unavailable — retrying');
 
 if (STATUS.live || !STATUS.demo) {
-  setInterval(async () => {
+  // A hidden page isn't drawn (the browser stops the frames), so it doesn't
+  // ask either; it catches up as soon as it is shown again.
+  const refresh = async () => {
+    if (document.hidden) return;
     const doc = await fetchStatus();
     if (doc.live && !STATUS.live) {
       // The API came back: rebuild the board from real data.
@@ -493,11 +504,20 @@ if (STATUS.live || !STATUS.demo) {
     } else if (STATUS.live) {
       setNote('status unavailable — retrying');
     }
-  }, REFRESH_MS);
+  };
+  setInterval(refresh, REFRESH_MS);
+  document.addEventListener('visibilitychange', refresh);
 }
 
 // ---- Main loop.
 const clock = new THREE.Clock();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const due = pace.due(now);
+  if (!due) return;
+  renderer.shadowMap.needsUpdate = due.shadows;
+  tick();
+}
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
@@ -558,9 +578,8 @@ function tick() {
   // shadows had been redrawn.
   renderer.info.render.frame++;
   renderer.render(scene, camera);
-  requestAnimationFrame(tick);
 }
-tick();
+frame(performance.now());
 
 // Expose for quick console tinkering while designing.
 window.MOON = { scene, camera, controls, keepers, habitats, visitors, AGENTS, SERVICES, HOST, evaluateHost };
