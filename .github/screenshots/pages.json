@@ -4,6 +4,6 @@
   "max": 3,
   "global": [],
   "pages": [
-    {"name": "board", "route": "/", "files": ["web/aliens.js", "web/base.js", "web/buildings.js", "web/characters.js", "web/main.js", "web/satellites.js", "web/services.js", "web/silos.js", "web/index.html", "web/package.json", "web/package-lock.json", "web/vendor.mjs"], "wide": true, "motion": true, "settle": 6000}
+    {"name": "board", "route": "/", "files": ["web/aliens.js", "web/base.js", "web/batch.js", "web/buildings.js", "web/characters.js", "web/main.js", "web/satellites.js", "web/services.js", "web/silos.js", "web/index.html", "web/lamps.js", "web/package.json", "web/package-lock.json", "web/vendor.mjs"], "wide": true, "motion": true, "settle": 6000}
   ]
 }

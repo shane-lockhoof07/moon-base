@@ -11,6 +11,8 @@ import {
   createSatellite, updateSatellite, createSatelliteLabel, updateSatelliteLabel,
 } from './satellites.js';
 import { createSilo, updateSilo, placeSilos } from './silos.js';
+import { batchStatic, LiveBatch } from './batch.js';
+import { LampField } from './lamps.js';
 import {
   createGround, createHabitat, createHub, updateHub,
   createHubLabel, updateHubLabel, createStarfield, createEarth, computePlots,
@@ -44,6 +46,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05060a);
 scene.fog = new THREE.Fog(0x05060a, 80, 180);
 
+scene.matrixWorldAutoUpdate = false;    // tick() does it, before the instances are copied
+
 const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
 camera.position.set(22, 17, 25);
 
@@ -72,7 +76,9 @@ scene.add(new THREE.HemisphereLight(0x4a5b80, 0x6b6560, 0.7));
 // ---- Build the world.
 scene.add(createStarfield());
 scene.add(createEarth());
-scene.add(createGround());
+const BOARD_R = boardRadius(SERVICES.length);
+const ground = createGround(BOARD_R + 10);
+scene.add(ground);
 
 const hub = createHub();
 scene.add(hub);
@@ -111,8 +117,6 @@ SERVICES.forEach((service, i) => {
   scene.add(pick);
   pickTargets.push(pick);
 });
-
-const BOARD_R = boardRadius(SERVICES.length);
 
 // --- Storage silos, standing on their namespace's tiles.
 const silos = [];
@@ -153,6 +157,17 @@ hubPick.position.y = 2;
 hubPick.userData.host = true;
 scene.add(hubPick);
 pickTargets.push(hubPick);
+
+// ---- Draw it in few calls: what never moves is merged, and what does is
+// drawn as instances of a few shapes. See batch.js and lamps.js.
+for (const m of batchStatic([ground, ...habitats, ...silos])) scene.add(m);
+const live = new LiveBatch([...habitats, ...silos, ...keepers, ...satellites, ...visitors]);
+for (const m of live.meshes) scene.add(m);
+
+for (const h of habitats) h.userData.lamp?.position.applyMatrix4(h.matrixWorld);
+const lamps = new LampField(habitats.map(h => h.userData.lamp).filter(Boolean),
+  renderer.capabilities.maxVertexUniforms);
+scene.traverse(o => { if (o.material?.isMeshStandardMaterial) lamps.apply(o.material); });
 
 // ---- HUD rosters.
 const ORDER = { DOWN: 0, DEGRADED: 1, OFFLINE: 2, RUNNING: 3 };
@@ -525,6 +540,8 @@ function tick() {
     }
   }
 
+  lamps.update();
+
   updateHub(hub, health, HOST_STYLE, t);
   updateHubLabel(hubLabel, health, HOST_STYLE);
 
@@ -534,6 +551,12 @@ function tick() {
   }
 
   controls.update();
+  scene.updateMatrixWorld();
+  live.sync();
+  // three.js uploads instances once per frame number, and counts a shadow pass
+  // towards the next frame. Without this the keepers would lag every time the
+  // shadows had been redrawn.
+  renderer.info.render.frame++;
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }

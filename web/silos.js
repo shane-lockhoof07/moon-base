@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shape } from './batch.js';
 
 // ---------------------------------------------------------------------------
 // Storage silos.
@@ -38,14 +39,14 @@ export function createSilo(volume, accent, rng) {
 
   // Base skirt.
   const skirt = new THREE.Mesh(
-    new THREE.CylinderGeometry(RADIUS * 1.25, RADIUS * 1.4, 0.22, 14), bandMat);
+    shape(THREE.CylinderGeometry, RADIUS * 1.25, RADIUS * 1.4, 0.22, 14), bandMat);
   skirt.position.y = 0.11;
   skirt.castShadow = true;
   group.add(skirt);
 
   // Main tank.
   const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(RADIUS, RADIUS, h, 16), shellMat);
+    shape(THREE.CylinderGeometry, RADIUS, RADIUS, h, 16), shellMat);
   body.position.y = 0.22 + h / 2;
   body.castShadow = true;
   body.receiveShadow = true;
@@ -53,7 +54,7 @@ export function createSilo(volume, accent, rng) {
 
   // Domed cap.
   const cap = new THREE.Mesh(
-    new THREE.SphereGeometry(RADIUS, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
+    shape(THREE.SphereGeometry, RADIUS, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
   cap.position.y = 0.22 + h;
   cap.castShadow = true;
   group.add(cap);
@@ -62,7 +63,7 @@ export function createSilo(volume, accent, rng) {
   const hoops = Math.max(2, Math.round(h / 1.3));
   for (let i = 1; i <= hoops; i++) {
     const hoop = new THREE.Mesh(
-      new THREE.TorusGeometry(RADIUS * 1.03, 0.038, 6, 18), bandMat);
+      shape(THREE.TorusGeometry, RADIUS * 1.03, 0.038, 6, 18), bandMat);
     hoop.position.y = 0.22 + (h * i) / (hoops + 1);
     hoop.rotation.x = Math.PI / 2;
     group.add(hoop);
@@ -70,14 +71,15 @@ export function createSilo(volume, accent, rng) {
 
   // Capacity band near the top: the part that dims or flickers with state.
   const band = new THREE.Mesh(
-    new THREE.CylinderGeometry(RADIUS * 1.04, RADIUS * 1.04, 0.3, 16), bandMat.clone());
+    shape(THREE.CylinderGeometry, RADIUS * 1.04, RADIUS * 1.04, 0.3, 16), bandMat.clone());
   band.position.y = 0.22 + h * 0.82;
+  band.userData.live = true;         // flickers, so not merged with the rest
   group.add(band);
 
   // Ladder, for scale.
   const rail = new THREE.MeshStandardMaterial({ color: 0x8d929e, roughness: 0.6, metalness: 0.4 });
   for (const dx of [-0.1, 0.1]) {
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, h, 6), rail);
+    const r = new THREE.Mesh(shape(THREE.CylinderGeometry, 0.022, 0.022, h, 6), rail);
     r.position.set(dx, 0.22 + h / 2, RADIUS * 1.02);
     group.add(r);
   }
@@ -87,7 +89,7 @@ export function createSilo(volume, accent, rng) {
   const flames = [];
   for (let i = 0; i < 8; i++) {
     const f = new THREE.Mesh(
-      new THREE.SphereGeometry(0.34, 10, 8),
+      shape(THREE.SphereGeometry, 0.34, 10, 8),
       new THREE.MeshBasicMaterial({
         color: i % 2 ? 0xff8c2a : 0xffc247, transparent: true, opacity: 0.8,
         blending: THREE.AdditiveBlending, depthWrite: false,
@@ -104,9 +106,10 @@ export function createSilo(volume, accent, rng) {
   const smoke = new THREE.Group();
   for (let i = 0; i < 10; i++) {
     const s = new THREE.Mesh(
-      new THREE.SphereGeometry(0.36, 8, 6),
+      shape(THREE.SphereGeometry, 0.36, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0x2a2a30, transparent: true, opacity: 0 })
     );
+    s.visible = false;
     smoke.add(s);
     puffs.push({ mesh: s, life: 0 });
   }
@@ -115,6 +118,7 @@ export function createSilo(volume, accent, rng) {
 
   const light = new THREE.PointLight(0xff7a2a, 0, 12, 2);
   light.position.y = 0.22 + h + 0.6;
+  light.visible = false;             // an unlit light costs as much as a lit one
   group.add(light);
 
   group.userData = {
@@ -137,6 +141,7 @@ export function updateSilo(g, t, dt) {
     : 0.9;
 
   d.fire.visible = burning;
+  d.light.visible = burning;
   if (burning) {
     d.flames.forEach((f, i) => {
       const ph = t * 6.5 + i * 1.6 + d.phase;
@@ -155,11 +160,13 @@ export function updateSilo(g, t, dt) {
   for (const p of d.puffs) {
     if (p.life <= 0) {
       if (!smoking || Math.random() > (burning ? 0.12 : 0.05)) {
-        p.mesh.material.opacity = 0;
+        p.mesh.visible = false;
         continue;
       }
       p.mesh.position.set((Math.random() - 0.5) * 0.5, 0.4, (Math.random() - 0.5) * 0.5);
       p.mesh.scale.setScalar(0.35);
+      p.mesh.material.opacity = 0;      // fades in from the next frame
+      p.mesh.visible = true;
       p.life = 1.8 + Math.random();
     } else {
       p.life -= dt;

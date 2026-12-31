@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shape } from './batch.js';
 import { surfaceY, MOON_R } from './base.js';
 
 // ---------------------------------------------------------------------------
@@ -30,13 +31,13 @@ export function createSatellite(drive, index) {
   const hullMat = new THREE.MeshStandardMaterial({
     color: 0xc8ccd6, roughness: 0.45, metalness: 0.6,
   });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(BODY, BODY * 0.72, BODY * 0.72), hullMat);
+  const body = new THREE.Mesh(shape(THREE.BoxGeometry, BODY, BODY * 0.72, BODY * 0.72), hullMat);
   body.castShadow = true;
   craft.add(body);
 
   // Gold thermal blanket band, so it reads as a spacecraft.
   const band = new THREE.Mesh(
-    new THREE.BoxGeometry(BODY * 0.36, BODY * 0.76, BODY * 0.76),
+    shape(THREE.BoxGeometry, BODY * 0.36, BODY * 0.76, BODY * 0.76),
     new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.85 })
   );
   craft.add(band);
@@ -49,13 +50,13 @@ export function createSatellite(drive, index) {
   const panels = [];
   for (const side of [-1, 1]) {
     const boom = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.045, BODY * 0.6, 6), hullMat);
+      shape(THREE.CylinderGeometry, 0.045, 0.045, BODY * 0.6, 6), hullMat);
     boom.rotation.z = Math.PI / 2;
     boom.position.x = side * BODY * 0.8;
     craft.add(boom);
 
     const panel = new THREE.Mesh(
-      new THREE.BoxGeometry(BODY * 1.5, 0.05, BODY * 0.92), panelMat.clone());
+      shape(THREE.BoxGeometry, BODY * 1.5, 0.05, BODY * 0.92), panelMat.clone());
     panel.position.x = side * (BODY * 1.85);
     panel.castShadow = true;
     craft.add(panel);
@@ -64,7 +65,7 @@ export function createSatellite(drive, index) {
 
   // Dish, pointed back at the moon.
   const dish = new THREE.Mesh(
-    new THREE.SphereGeometry(BODY * 0.42, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    shape(THREE.SphereGeometry, BODY * 0.42, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0xe6e9ef, roughness: 0.5, metalness: 0.3,
                                      side: THREE.DoubleSide })
   );
@@ -76,7 +77,7 @@ export function createSatellite(drive, index) {
   const lampMat = new THREE.MeshStandardMaterial({
     color: 0xffffff, emissive: 0x5bc98a, emissiveIntensity: 2, roughness: 0.2,
   });
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), lampMat);
+  const lamp = new THREE.Mesh(shape(THREE.SphereGeometry, 0.11, 12, 10), lampMat);
   lamp.position.y = BODY * 0.5;
   craft.add(lamp);
 
@@ -99,7 +100,7 @@ export function createSatellite(drive, index) {
   const flames = [];
   for (let i = 0; i < 7; i++) {
     const f = new THREE.Mesh(
-      new THREE.SphereGeometry(0.3, 10, 8),
+      shape(THREE.SphereGeometry, 0.3, 10, 8),
       new THREE.MeshBasicMaterial({
         color: i % 2 ? 0xff8c2a : 0xffc247,
         transparent: true, opacity: 0.75,
@@ -118,15 +119,17 @@ export function createSatellite(drive, index) {
   const puffs = [];
   for (let i = 0; i < SMOKE; i++) {
     const s = new THREE.Mesh(
-      new THREE.SphereGeometry(0.34, 8, 6),
+      shape(THREE.SphereGeometry, 0.34, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0x2a2a30, transparent: true, opacity: 0 })
     );
+    s.visible = false;
     smoke.add(s);
     puffs.push({ mesh: s, life: 0 });
   }
   craft.add(smoke);
 
   const light = new THREE.PointLight(0xff7a2a, 0, 14, 2);
+  light.visible = false;             // an unlit light costs as much as a lit one
   craft.add(light);
 
   group.userData = {
@@ -247,6 +250,7 @@ export function updateSatellite(g, t, dt) {
   // --- Fire (CRIT, and a smouldering wreck when DOWN)
   const burning = state === 'CRIT' || (crashed && d.crash > 0.5);
   d.fire.visible = burning;
+  d.light.visible = burning;
   if (burning) {
     const scale = crashed ? 0.75 : 1;
     d.flames.forEach((f, i) => {
@@ -270,9 +274,11 @@ export function updateSatellite(g, t, dt) {
   const smoking = burning;
   for (const p of d.puffs) {
     if (p.life <= 0) {
-      if (!smoking || Math.random() > 0.1) { p.mesh.material.opacity = 0; continue; }
+      if (!smoking || Math.random() > 0.1) { p.mesh.visible = false; continue; }
       p.mesh.position.set((Math.random() - 0.5) * 0.5, BODY * 0.5, (Math.random() - 0.5) * 0.5);
       p.mesh.scale.setScalar(0.4);
+      p.mesh.material.opacity = 0;      // fades in from the next frame
+      p.mesh.visible = true;
       p.life = 1.6 + Math.random();
     } else {
       p.life -= dt;
