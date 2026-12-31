@@ -102,6 +102,10 @@ Demo data appears only on `localhost` or from a file. On a real host, if the
 API stops answering, the board says "status unavailable" and comes back on its
 own.
 
+On a slow screen that is on all day, such as a Raspberry Pi on the wall, open
+the board with `?lite=1`: 12 frames a second instead of 30, with plainer edges,
+shadows and panels.
+
 Locally (and with `?demo=1`) a panel in the corner previews each disk state.
 
 ## Deploy on k3s

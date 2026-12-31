@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shape, tessellate, toGeometry, worldTriangles } from './batch.js';
 
 // ---------------------------------------------------------------------------
 // Moon curvature.
@@ -39,7 +40,8 @@ export function seatOnSurface(obj, x, z) {
 
 // The moon base: ground, habitats, and connecting walkways.
 
-export function createGround() {
+// litR: how far from the centre the habitats' lamps reach.
+export function createGround(litR = 35) {
   const g = new THREE.Group();
 
   const regolith = new THREE.MeshStandardMaterial({ color: 0x8f8b85, roughness: 1 });
@@ -47,9 +49,18 @@ export function createGround() {
   // A round moon: a large sphere positioned so its north pole sits at y=0.
   // MOON_R controls how pronounced the curvature reads — small enough to see
   // the horizon fall away, large enough that the base still feels flat.
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_R, 96, 64), regolith);
-  moon.position.y = -MOON_R;
+  //
+  // Only the upper half: the camera never gets to see the rest. The part under
+  // the base is split into small triangles, which carry the lamps' light.
+  const sphere = worldTriangles(
+    new THREE.SphereGeometry(MOON_R, 96, 32, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.Matrix4().makeTranslation(0, -MOON_R, 0));
+  const near = v => Math.hypot(v[0], v[2]) < litR;
+  const moon = new THREE.Mesh(
+    toGeometry(tessellate(sphere, 2, (a, b) => near(a) || near(b))).geometry, regolith);
   moon.receiveShadow = true;
+  moon.renderOrder = 2;         // last, so what stands on it hides it for free
+  moon.userData.live = true;    // split as it should be already; don't merge it
   g.add(moon);
 
   // Faint hex lattice on the surface, densest near the base.
@@ -59,18 +70,23 @@ export function createGround() {
   const HEX_R = 1.5;
   const dx = HEX_R * Math.sqrt(3);
   const dz = HEX_R * 1.5;
+  const hexes = [];
   for (let row = -8; row <= 8; row++) {
     for (let col = -8; col <= 8; col++) {
       const x = (col + (row % 2 ? 0.5 : 0)) * dx;
       const z = row * dz;
       const dist = Math.hypot(x, z);
       if (dist > 20) continue;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(HEX_R * 0.94, HEX_R, 6), latticeMat);
+      const ring = new THREE.Mesh(shape(THREE.RingGeometry, HEX_R * 0.94, HEX_R, 6), latticeMat);
       ring.position.set(x, surfaceY(dist) + 0.008, z);
       layOnSurface(ring, x, z);
-      g.add(ring);
+      ring.updateMatrix();
+      for (const v of worldTriangles(ring.geometry, ring.matrix)) hexes.push(v);
     }
   }
+  const lattice = new THREE.Mesh(toGeometry(hexes).geometry, latticeMat);
+  lattice.renderOrder = -1;   // on the ground, so under anything see-through
+  g.add(lattice);
 
   // Scatter craters so the surface is not a flat disc.
   const craterMat = new THREE.MeshStandardMaterial({ color: 0x817d78, roughness: 1 });
@@ -130,7 +146,8 @@ export function createHabitat(service, plot) {
     if (shared[i]) continue;                    // internal seam: leave it open
     const a = (i * Math.PI) / 3;                // edge normal direction
     const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.09, 0.09, edgeLen + 0.09), rimMat);
+      shape(THREE.BoxGeometry, 0.09, 0.09, edgeLen + 0.09), rimMat);
+    bar.userData.live = true;                   // keeps following rimMat
     bar.position.set(Math.cos(a) * inradius, 0.2, Math.sin(a) * inradius);
     bar.rotation.y = -a;                        // lie along the edge
     g.add(bar);
@@ -147,7 +164,7 @@ export function createHabitat(service, plot) {
   g.add(mast);
 
   const lampHead = new THREE.Mesh(
-    new THREE.SphereGeometry(0.15, 14, 10),
+    shape(THREE.SphereGeometry, 0.15, 14, 10),
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: lit ? tint : 0x22262e,
@@ -156,14 +173,16 @@ export function createHabitat(service, plot) {
   );
   lampHead.position.set(plot.radius * 0.62, 2.78, -plot.radius * 0.62);
   g.add(lampHead);
+  lampHead.userData.live = true;
   g.userData.lampHead = lampHead;
 
-  // Interior glow, so a healthy habitat looks inhabited.
+  // Interior glow, so a healthy habitat looks inhabited. Not a real light:
+  // main.js hands these to a LampField, with the position in the world.
   if (lit) {
-    const lamp = new THREE.PointLight(tint, 5, plot.radius * 3.6, 2);
-    lamp.position.set(plot.radius * 0.62, 2.7, -plot.radius * 0.62);
-    g.add(lamp);
-    g.userData.lamp = lamp;
+    g.userData.lamp = {
+      color: tint, intensity: 5, distance: plot.radius * 3.6,
+      position: new THREE.Vector3(plot.radius * 0.62, 2.7, -plot.radius * 0.62),
+    };
   }
 
   g.userData.service = service;

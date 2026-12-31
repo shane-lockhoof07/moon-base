@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shape } from './batch.js';
 import { seatOnSurface } from './base.js';
 import { agentState } from './services.js';
 
@@ -26,13 +27,13 @@ export function createVisitor(agent) {
   group.add(saucer);
 
   const hullMat = new THREE.MeshStandardMaterial({ color: 0xaab2c0, roughness: 0.35, metalness: 0.7 });
-  const hull = new THREE.Mesh(new THREE.SphereGeometry(1.25, 32, 16), hullMat);
+  const hull = new THREE.Mesh(shape(THREE.SphereGeometry, 1.25, 32, 16), hullMat);
   hull.scale.set(1, 0.24, 1);
   hull.castShadow = true;
   saucer.add(hull);
 
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(1.22, 0.07, 8, 40),
+    shape(THREE.TorusGeometry, 1.22, 0.07, 8, 40),
     new THREE.MeshStandardMaterial({ color: 0x6f7787, roughness: 0.4, metalness: 0.8 })
   );
   rim.rotation.x = Math.PI / 2;
@@ -42,7 +43,7 @@ export function createVisitor(agent) {
     color: GLOW[kind], transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1,
     emissive: GLOW[kind], emissiveIntensity: 0.25,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+  const dome = new THREE.Mesh(shape(THREE.SphereGeometry, 0.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
   dome.position.y = 0.2;
   saucer.add(dome);
 
@@ -51,7 +52,7 @@ export function createVisitor(agent) {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const m = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: GLOW[kind], emissiveIntensity: 1 });
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), m);
+    const b = new THREE.Mesh(shape(THREE.SphereGeometry, 0.07, 8, 6), m);
     b.position.set(Math.cos(a) * 1.12, 0.02, Math.sin(a) * 1.12);
     saucer.add(b);
     lights.push(m);
@@ -59,7 +60,7 @@ export function createVisitor(agent) {
 
   // A red warning light underneath, for failed jobs.
   const alarmMat = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff3030, emissiveIntensity: 0 });
-  const alarm = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), alarmMat);
+  const alarm = new THREE.Mesh(shape(THREE.SphereGeometry, 0.13, 10, 8), alarmMat);
   alarm.position.y = -0.3;
   saucer.add(alarm);
 
@@ -67,7 +68,7 @@ export function createVisitor(agent) {
   const beamMat = new THREE.MeshBasicMaterial({
     color: GLOW[kind], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
   });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.1, 1, 24, 1, true), beamMat);
+  const beam = new THREE.Mesh(shape(THREE.CylinderGeometry, 0.35, 1.1, 1, 24, 1, true), beamMat);
   beam.visible = false;
   saucer.add(beam);
 
@@ -76,7 +77,7 @@ export function createVisitor(agent) {
   group.add(alien);
 
   const pick = new THREE.Mesh(
-    new THREE.SphereGeometry(1.6, 10, 8),
+    shape(THREE.SphereGeometry, 1.6, 10, 8),
     new THREE.MeshBasicMaterial({ visible: false })
   );
   saucer.add(pick);
@@ -94,42 +95,42 @@ function createAlien(kind) {
   const skin = new THREE.MeshStandardMaterial({ color: SKIN[kind], roughness: 0.55 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.15, metalness: 0.3 });
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.3, 5, 12), skin);
+  const body = new THREE.Mesh(shape(THREE.CapsuleGeometry, 0.17, 0.3, 5, 12), skin);
   body.position.y = 0.38;
   body.castShadow = true;
   g.add(body);
 
   // The big head is the point.
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 22, 16), skin);
+  const head = new THREE.Mesh(shape(THREE.SphereGeometry, 0.33, 22, 16), skin);
   head.scale.set(1, 1.12, 0.95);
   head.position.y = 0.92;
   head.castShadow = true;
   g.add(head);
 
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), dark);
+    const eye = new THREE.Mesh(shape(THREE.SphereGeometry, 0.1, 14, 10), dark);
     eye.scale.set(1.3, 0.75, 0.6);
     eye.position.set(side * 0.13, 0.93, 0.26);
     eye.rotation.z = side * -0.45;
     g.add(eye);
 
     // Antennae with glowing tips.
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 6), skin);
+    const stalk = new THREE.Mesh(shape(THREE.CylinderGeometry, 0.015, 0.015, 0.32, 6), skin);
     stalk.position.set(side * 0.13, 1.33, 0);
     stalk.rotation.z = side * -0.35;
     g.add(stalk);
     const tip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.045, 8, 6),
+      shape(THREE.SphereGeometry, 0.045, 8, 6),
       new THREE.MeshStandardMaterial({ color: GLOW[kind], emissive: GLOW[kind], emissiveIntensity: 1.2 })
     );
     tip.position.set(side * 0.19, 1.48, 0);
     g.add(tip);
 
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.3, 4, 8), skin);
+    const arm = new THREE.Mesh(shape(THREE.CapsuleGeometry, 0.045, 0.3, 4, 8), skin);
     arm.position.set(side * 0.22, 0.42, 0);
     arm.rotation.z = side * 0.35;
     g.add(arm);
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 4, 8), skin);
+    const leg = new THREE.Mesh(shape(THREE.CapsuleGeometry, 0.055, 0.18, 4, 8), skin);
     leg.position.set(side * 0.09, 0.1, 0);
     g.add(leg);
   }

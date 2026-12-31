@@ -19,6 +19,9 @@
     border-radius: 12px;
   }
 
+  /* Blurring what is behind them again for every frame is slow. */
+  .lite .panel { backdrop-filter: none; background: rgba(16,19,27,.9); }
+
   /* Apps panel, right side. Scrolls independently. */
   .list {
     position: fixed; top: 64px; width: 226px;

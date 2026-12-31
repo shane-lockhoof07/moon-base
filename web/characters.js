@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shape } from './batch.js';
 import { TILE_R, TILE_PITCH } from './base.js';
 
 // A "keeper" — one soft, rounded character per service.
@@ -77,19 +78,19 @@ export function createKeeper(service) {
     color: accent, roughness: 0.5, metalness: 0.15,
   });
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.34, 6, 18), suitMat);
+  const body = new THREE.Mesh(shape(THREE.CapsuleGeometry, 0.32, 0.34, 6, 18), suitMat);
   body.position.y = 0.52;
   body.castShadow = true;
   rig.add(body);
 
   // Helmet: a clear bubble over an inner head.
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.265, 24, 18), suitMat);
+  const head = new THREE.Mesh(shape(THREE.SphereGeometry, 0.265, 24, 18), suitMat);
   head.position.y = 1.06;
   head.castShadow = true;
   rig.add(head);
 
   const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.315, 26, 20),
+    shape(THREE.SphereGeometry, 0.315, 26, 20),
     new THREE.MeshStandardMaterial({
       color: 0xdfe8f5, transparent: true, opacity: 0.24,
       roughness: 0.06, metalness: 0.1,
@@ -99,13 +100,13 @@ export function createKeeper(service) {
   rig.add(helmet);
 
   // Collar ring joining helmet to suit.
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.075, 10, 26), trimMat);
+  const collar = new THREE.Mesh(shape(THREE.TorusGeometry, 0.27, 0.075, 10, 26), trimMat);
   collar.position.y = 0.83;
   collar.rotation.x = Math.PI / 2;
   rig.add(collar);
 
   // Chest control panel.
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.1), trimMat);
+  const chest = new THREE.Mesh(shape(THREE.BoxGeometry, 0.28, 0.2, 0.1), trimMat);
   chest.position.set(0, 0.6, 0.29);
   chest.castShadow = true;
   rig.add(chest);
@@ -116,7 +117,7 @@ export function createKeeper(service) {
   for (const side of [-1, 1]) {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.3, 0.74, 0);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.083, 0.3, 5, 12), suitMat);
+    const arm = new THREE.Mesh(shape(THREE.CapsuleGeometry, 0.083, 0.3, 5, 12), suitMat);
     arm.position.y = -0.19;          // hang below the pivot
     arm.castShadow = true;
     pivot.add(arm);
@@ -133,7 +134,7 @@ export function createKeeper(service) {
   });
   const eyes = [];
   for (const dx of [-0.088, 0.088]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 12), eyeMat.clone());
+    const eye = new THREE.Mesh(shape(THREE.SphereGeometry, 0.048, 14, 12), eyeMat.clone());
     eye.position.set(dx, 1.1, 0.235);
     rig.add(eye);
     eyes.push(eye);
@@ -141,20 +142,20 @@ export function createKeeper(service) {
 
   // Antenna with a status bulb — the part that changes color with state.
   const stalkMat = new THREE.MeshStandardMaterial({ color: 0x2c313c, roughness: 0.6 });
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 8), stalkMat);
+  const stalk = new THREE.Mesh(shape(THREE.CylinderGeometry, 0.018, 0.018, 0.3, 8), stalkMat);
   stalk.position.y = 1.46;
   rig.add(stalk);
 
   const bulbMat = new THREE.MeshStandardMaterial({
     color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2, roughness: 0.2,
   });
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 12), bulbMat);
+  const bulb = new THREE.Mesh(shape(THREE.SphereGeometry, 0.062, 16, 12), bulbMat);
   bulb.position.y = 1.64;
   rig.add(bulb);
 
   // PLSS life-support backpack.
   const pack = new THREE.Mesh(
-    new THREE.BoxGeometry(0.38, 0.46, 0.2),
+    shape(THREE.BoxGeometry, 0.38, 0.46, 0.2),
     new THREE.MeshStandardMaterial({ color: accent, roughness: 0.68 })
   );
   pack.position.set(0, 0.6, -0.32);
@@ -165,7 +166,7 @@ export function createKeeper(service) {
   const feet = [];
   for (const dx of [-0.17, 0.17]) {
     const foot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.13, 14, 10),
+      shape(THREE.SphereGeometry, 0.13, 14, 10),
       new THREE.MeshStandardMaterial({ color: 0x8b909b, roughness: 0.75 })
     );
     foot.scale.set(1, 0.66, 1.32);
@@ -182,11 +183,11 @@ export function createKeeper(service) {
     color: 0x8f1414, emissive: 0xb01818, emissiveIntensity: 1.1, roughness: 0.45,
   });
   const alert = new THREE.Group();
-  const alertBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.58, 6, 12), alertMat);
+  const alertBar = new THREE.Mesh(shape(THREE.CapsuleGeometry, 0.17, 0.58, 6, 12), alertMat);
   alertBar.position.y = 0.46;
   alertBar.castShadow = true;
   alert.add(alertBar);
-  const alertDot = new THREE.Mesh(new THREE.SphereGeometry(0.195, 14, 12), alertMat);
+  const alertDot = new THREE.Mesh(shape(THREE.SphereGeometry, 0.195, 14, 12), alertMat);
   alertDot.position.y = -0.1;
   alert.add(alertDot);
   alert.position.y = 2.7;

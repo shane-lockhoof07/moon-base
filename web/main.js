@@ -11,6 +11,9 @@ import {
   createSatellite, updateSatellite, createSatelliteLabel, updateSatelliteLabel,
 } from './satellites.js';
 import { createSilo, updateSilo, placeSilos } from './silos.js';
+import { batchStatic, LiveBatch } from './batch.js';
+import { LampField } from './lamps.js';
+import { framePacer } from './pace.js';
 import {
   createGround, createHabitat, createHub, updateHub,
   createHubLabel, updateHubLabel, createStarfield, createEarth, computePlots,
@@ -34,15 +37,23 @@ const DRIVES = STATUS.drives ?? [];
 const AGENTS = STATUS.agents ?? [];
 document.getElementById('subtitle').textContent = HOST.name;
 
+// ?lite=1 is for a slow screen that is on all day, such as a Raspberry Pi on
+// the wall: fewer frames, and plainer edges, shadows and panels.
+const LITE = new URLSearchParams(location.search).get('lite') === '1';
+document.documentElement.classList.toggle('lite', LITE);
+
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE });
+renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = LITE ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;    // see frame()
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05060a);
 scene.fog = new THREE.Fog(0x05060a, 80, 180);
+
+scene.matrixWorldAutoUpdate = false;    // tick() does it, before the instances are copied
 
 const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
 camera.position.set(22, 17, 25);
@@ -60,7 +71,7 @@ scene.add(new THREE.AmbientLight(0x33405c, 1.5));
 const sun = new THREE.DirectionalLight(0xfff2dd, 2.6);
 sun.position.set(24, 30, 14);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(LITE ? 1024 : 2048);
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 140;
 const S = 40;
@@ -72,7 +83,9 @@ scene.add(new THREE.HemisphereLight(0x4a5b80, 0x6b6560, 0.7));
 // ---- Build the world.
 scene.add(createStarfield());
 scene.add(createEarth());
-scene.add(createGround());
+const BOARD_R = boardRadius(SERVICES.length);
+const ground = createGround(BOARD_R + 10);
+scene.add(ground);
 
 const hub = createHub();
 scene.add(hub);
@@ -111,8 +124,6 @@ SERVICES.forEach((service, i) => {
   scene.add(pick);
   pickTargets.push(pick);
 });
-
-const BOARD_R = boardRadius(SERVICES.length);
 
 // --- Storage silos, standing on their namespace's tiles.
 const silos = [];
@@ -153,6 +164,17 @@ hubPick.position.y = 2;
 hubPick.userData.host = true;
 scene.add(hubPick);
 pickTargets.push(hubPick);
+
+// ---- Draw it in few calls: what never moves is merged, and what does is
+// drawn as instances of a few shapes. See batch.js and lamps.js.
+for (const m of batchStatic([ground, ...habitats, ...silos])) scene.add(m);
+const live = new LiveBatch([...habitats, ...silos, ...keepers, ...satellites, ...visitors]);
+for (const m of live.meshes) scene.add(m);
+
+for (const h of habitats) h.userData.lamp?.position.applyMatrix4(h.matrixWorld);
+const lamps = new LampField(habitats.map(h => h.userData.lamp).filter(Boolean),
+  renderer.capabilities.maxVertexUniforms);
+scene.traverse(o => { if (o.material?.isMeshStandardMaterial) lamps.apply(o.material); });
 
 // ---- HUD rosters.
 const ORDER = { DOWN: 0, DEGRADED: 1, OFFLINE: 2, RUNNING: 3 };
@@ -351,6 +373,12 @@ canvas.addEventListener('pointerdown', e => {
   else focusService(hit.object.userData.service.id);
 });
 
+// ---- When to draw. The board itself moves slowly, so 30 frames a second is
+// plenty; while the camera moves, every frame the screen can show is drawn.
+// Shadows only move with the keepers and follow at half that rate.
+const pace = framePacer(LITE ? { fps: 12, shadowFps: 6 } : { fps: 30, shadowFps: 15 });
+controls.addEventListener('change', () => pace.moved(performance.now()));
+
 // ---- Camera fly-to.
 const flyTo = new THREE.Vector3();
 let flying = false;
@@ -362,7 +390,7 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); pace.force(); });
 resize();
 
 // ---- Live refresh: re-poll and update states in place.
@@ -464,7 +492,10 @@ setNote(STATUS.demo ? 'demo — made-up data'
   : STATUS.live ? '' : 'status unavailable — retrying');
 
 if (STATUS.live || !STATUS.demo) {
-  setInterval(async () => {
+  // A hidden page isn't drawn (the browser stops the frames), so it doesn't
+  // ask either; it catches up as soon as it is shown again.
+  const refresh = async () => {
+    if (document.hidden) return;
     const doc = await fetchStatus();
     if (doc.live && !STATUS.live) {
       // The API came back: rebuild the board from real data.
@@ -478,11 +509,20 @@ if (STATUS.live || !STATUS.demo) {
     } else if (STATUS.live) {
       setNote('status unavailable — retrying');
     }
-  }, REFRESH_MS);
+  };
+  setInterval(refresh, REFRESH_MS);
+  document.addEventListener('visibilitychange', refresh);
 }
 
 // ---- Main loop.
 const clock = new THREE.Clock();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const due = pace.due(now);
+  if (!due) return;
+  renderer.shadowMap.needsUpdate = due.shadows;
+  tick();
+}
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
@@ -525,6 +565,8 @@ function tick() {
     }
   }
 
+  lamps.update();
+
   updateHub(hub, health, HOST_STYLE, t);
   updateHubLabel(hubLabel, health, HOST_STYLE);
 
@@ -534,10 +576,15 @@ function tick() {
   }
 
   controls.update();
+  scene.updateMatrixWorld();
+  live.sync();
+  // three.js uploads instances once per frame number, and counts a shadow pass
+  // towards the next frame. Without this the keepers would lag every time the
+  // shadows had been redrawn.
+  renderer.info.render.frame++;
   renderer.render(scene, camera);
-  requestAnimationFrame(tick);
 }
-tick();
+frame(performance.now());
 
 // Expose for quick console tinkering while designing.
 window.MOON = { scene, camera, controls, keepers, habitats, visitors, AGENTS, SERVICES, HOST, evaluateHost };
