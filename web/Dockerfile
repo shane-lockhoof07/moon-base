@@ -6,7 +6,9 @@ ARG NGINX_IMAGE=nginx:1.30-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca
 FROM ${NODE_IMAGE} AS vendor
 WORKDIR /app
 COPY package.json package-lock.json vendor.mjs ./
-RUN npm ci --no-audit --no-fund && node vendor.mjs
+# Compressed here once, not by nginx on each request.
+RUN npm ci --no-audit --no-fund && node vendor.mjs \
+    && find vendor -name '*.js' -exec gzip -9 -k {} +
 
 # nginx as uid 101 on 8080: no root, no privileged port.
 FROM ${NGINX_IMAGE}
